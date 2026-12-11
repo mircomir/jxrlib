@@ -610,7 +610,7 @@ Void interpolateUV(CWMImageStrCodec * pSC)
 }
 
 // write one MB row of Y_ONLY/CF_ALPHA/YUV_444/N_CHANNEL to output buffer
-Void outputNChannel(CWMImageStrCodec * pSC, size_t iFirstRow, size_t iFirstColumn, size_t cWidth, size_t cHeight, size_t iShift, PixelI iBias)
+Int outputNChannel(CWMImageStrCodec * pSC, size_t iFirstRow, size_t iFirstColumn, size_t cWidth, size_t cHeight, size_t iShift, PixelI iBias)
 {
     const CWMImageInfo* pII = &pSC->WMII;
     const size_t cChannel = pII->cfColorFormat == Y_ONLY ? 1 : pSC->WMISCP.cChannel;
@@ -627,20 +627,26 @@ Void outputNChannel(CWMImageStrCodec * pSC, size_t iFirstRow, size_t iFirstColum
     assert(cChannel <= 16);
     // Sanity checks
     if(!(cChannel <= 16))
-        return;
+        return ICERR_ERROR;
     assert((pSC->cRow - 1) * 16 + cHeight - 1 < pSC->m_Dparam->cbOffsetY / sizeof(size_t));
     if(!((pSC->cRow - 1) * 16 + cHeight - 1 < pSC->m_Dparam->cbOffsetY / sizeof(size_t)))
-        return;
+        return ICERR_ERROR;
     assert(cWidth - 1 < pSC->m_Dparam->cbOffsetX / sizeof(size_t));
     if(!(cWidth - 1 < pSC->m_Dparam->cbOffsetX / sizeof(size_t)))
-        return;
+        return ICERR_ERROR;
     // !Sanity checks
 
-    for(iChannel = 0; iChannel < cChannel; iChannel ++)
-        pChannel[iChannel & 15] = pSC->a0MBbuffer[iChannel];
+    for(iChannel = 0; iChannel < cChannel; iChannel ++) {
+        if((pChannel[iChannel & 15] = pSC->a0MBbuffer[iChannel]) == NULL)
+            return ICERR_ERROR;
+    }
 
-    if(pSC->m_bUVResolutionChange)
-        pChannel[1] = pSC->pResU, pChannel[2] = pSC->pResV;
+    if(pSC->m_bUVResolutionChange) {
+        if((pChannel[1] = pSC->pResU) == NULL)
+            return ICERR_ERROR;
+        if((pChannel[2] = pSC->pResV) == NULL)
+            return ICERR_ERROR;
+    }
 
     switch(pSC->WMII.bdBitDepth){
         case BD_8:
@@ -777,6 +783,8 @@ Void outputNChannel(CWMImageStrCodec * pSC, size_t iFirstRow, size_t iFirstColum
             assert(0);
             break;
     }
+
+    return ICERR_OK;
 }
 
 static void fixup_Y_ONLY_to_Others(
@@ -919,6 +927,9 @@ Int outputMBRowAlpha(CWMImageStrCodec * pSC)
 #define Ptr_SanityCheck(WMIBI, pDst, T) \
     if((pDst) > (T*)((U8*)WMIBI.pv + WMIBI.cbStride * WMIBI.cLine - 1 - (sizeof(T) - 1))) \
         return ICERR_ERROR
+#define Ptr_NullCheck(p) \
+    if((p) == NULL) \
+        return ICERR_ERROR
 // !Sanity checks
 
 Int outputMBRow(CWMImageStrCodec * pSC)
@@ -984,8 +995,10 @@ Int outputMBRow(CWMImageStrCodec * pSC)
                 const size_t cChannel = pSC->WMII.cfColorFormat == Y_ONLY ? 1 : pSC->WMISCP.cChannel;
                 assert(cChannel <= 16);
 
-                for(iChannel = 0; iChannel < cChannel; iChannel ++)
-                    pChannel[iChannel & 15] = pSC->a0MBbuffer[iChannel];
+                for(iChannel = 0; iChannel < cChannel; iChannel ++) {
+                    if((pChannel[iChannel & 15] = pSC->a0MBbuffer[iChannel]) == NULL)
+                        return ICERR_ERROR;
+                }
 
                 for(iRow = iFirstRow; iRow < cHeight; iRow ++){
                     I32 * pRow = pDst;
@@ -1004,13 +1017,16 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         case YUV_422:
             {
                 PixelI y0, y1, u, v;
+                Ptr_NullCheck(pY);
+                Ptr_NullCheck(pU);
+                Ptr_NullCheck(pV);
 
                 for(iRow = iFirstRow; iRow < cHeight; iRow ++){
                     I32 * pRow = pDst;
                     for(iColumn = iFirstColumn; iColumn < cWidth; iColumn += 2){
                         iIdx = ((iColumn >> 4) << 7) + idxCC[iRow][(iColumn >> 1) & 7];
-                        u = pU[iIdx], v = pV[iIdx];
 
+                        u = pU[iIdx], v = pV[iIdx];
                         y0 = pY[((iColumn >> 4) << 8) + idxCC[iRow][iColumn & 15]];
                         y1 = pY[(((iColumn + 1) >> 4) << 8) + idxCC[iRow][(iColumn + 1) & 15]];
                         Ptr_SanityCheck(pSC->WMIBI, pRow + 3, I32);
@@ -1026,13 +1042,16 @@ Int outputMBRow(CWMImageStrCodec * pSC)
             {
                 PixelI y0, y1, y2, y3, u, v;
                 // const size_t iS4[8][4] = {{0, 1, 2, 3}, {2, 3, 0, 1}, {1, 0, 3, 2}, {3, 2, 1, 0}, {1, 3, 0, 2}, {3, 1, 2, 0}, {0, 2, 1, 3}, {2, 0, 3, 1}};
+                Ptr_NullCheck(pY);
+                Ptr_NullCheck(pU);
+                Ptr_NullCheck(pV);
 
                 for(iRow = iFirstRow; iRow < cHeight; iRow += 2){
                     I32 * pRow = pDst;
                     for(iColumn = iFirstColumn; iColumn < cWidth; iColumn += 2){
                         iIdx = ((iColumn >> 4) << 6) + idxCC_420[iRow >> 1][(iColumn >> 1) & 7];
-                        u = pU[iIdx], v = pV[iIdx];
 
+                        u = pU[iIdx], v = pV[iIdx];
                         y0 = pY[((iColumn >> 4) << 8) + idxCC[iRow][iColumn & 15]];
                         y1 = pY[(((iColumn + 1) >> 4) << 8) + idxCC[iRow][(iColumn + 1) & 15]];
                         y2 = pY[((iColumn >> 4) << 8) + idxCC[iRow + 1][iColumn & 15]];
@@ -1064,10 +1083,12 @@ Int outputMBRow(CWMImageStrCodec * pSC)
 
             if (pSC->m_pNextSC && pSC->WMISCP.uAlphaMode > 0) { // RGBA
                 Offsets_SanityCheck(cWidth, cHeight);
+                Ptr_NullCheck(pY);
+                Ptr_NullCheck(pU);
+                Ptr_NullCheck(pV);
 
                 pA = pSC->m_pNextSC->a0MBbuffer[0];
-                if(pA == NULL) // Sanity check!
-                    return ICERR_ERROR;
+                Ptr_NullCheck(pA);
 
                 if (pSC->m_param.bScaledArith == FALSE) {
                     for(iRow = iFirstRow; iRow < cHeight; iRow ++)
@@ -1108,6 +1129,10 @@ Int outputMBRow(CWMImageStrCodec * pSC)
                 }
             }
             else {
+                Ptr_NullCheck(pY);
+                Ptr_NullCheck(pU);
+                Ptr_NullCheck(pV);
+
                 if (pSC->m_param.bScaledArith == FALSE) {
                     for(iRow = iFirstRow; iRow < cHeight; iRow ++)
                         for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn ++){
@@ -1150,7 +1175,8 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         case Y_ONLY:
         case YUV_444:
         case NCOMPONENT:
-            outputNChannel(pSC, iFirstRow, iFirstColumn, cWidth, cHeight, iShift, iBias);
+            if(outputNChannel(pSC, iFirstRow, iFirstColumn, cWidth, cHeight, iShift, iBias) == ICERR_ERROR)
+                return ICERR_ERROR;
             break;
 
         case YUV_422:
@@ -1159,6 +1185,9 @@ Int outputMBRow(CWMImageStrCodec * pSC)
                 // const ORIENTATION oO = pSC->WMII.oOrientation;
                 // const size_t i0 = ((oO > O_FLIPV && oO <= O_RCW_FLIPVH) ? 1 : 0), i1 = 1 - i0;
                 Offsets_SanityCheck(cWidth >> 1, cHeight);
+                Ptr_NullCheck(pY);
+                Ptr_NullCheck(pU);
+                Ptr_NullCheck(pV);
 
                 for(iRow = iFirstRow; iRow < cHeight; iRow ++){
                     for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn += 2){
@@ -1187,6 +1216,9 @@ Int outputMBRow(CWMImageStrCodec * pSC)
                 const size_t i0 = iS4[oO][0], i1 = iS4[oO][1], i2 = iS4[oO][2], i3 = iS4[oO][3];
 
                 Offsets_SanityCheck(cWidth >> 1, cHeight >> 1);
+                Ptr_NullCheck(pY);
+                Ptr_NullCheck(pU);
+                Ptr_NullCheck(pV);
 
                 for(iRow = iFirstRow; iRow < cHeight; iRow += 2){
                     for(iColumn = iFirstColumn, iY = pOffsetY[iRow >> 1]; iColumn < cWidth; iColumn += 2){
@@ -1215,8 +1247,10 @@ Int outputMBRow(CWMImageStrCodec * pSC)
                 PixelI * pK = pSC->a0MBbuffer[3];
 
                 Offsets_SanityCheck(cWidth, cHeight);
-                if(pK == NULL) // Sanity check!
-                    return ICERR_ERROR;
+                Ptr_NullCheck(pY);
+                Ptr_NullCheck(pU);
+                Ptr_NullCheck(pV);
+                Ptr_NullCheck(pK);
 
                 for(iRow = iFirstRow; iRow < cHeight; iRow++){
                     for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn++){
@@ -1243,6 +1277,9 @@ Int outputMBRow(CWMImageStrCodec * pSC)
             {
                 PixelI r, g, b;
                 Offsets_SanityCheck(cWidth, cHeight);
+                Ptr_NullCheck(pY);
+                Ptr_NullCheck(pU);
+                Ptr_NullCheck(pV);
 
                 for(iRow = iFirstRow; iRow < cHeight; iRow ++){
                     for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn ++){
@@ -1274,6 +1311,9 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         {
             PixelI r, g, b;
             Offsets_SanityCheck(cWidth, cHeight);
+            Ptr_NullCheck(pY);
+            Ptr_NullCheck(pU);
+            Ptr_NullCheck(pV);
 
             if (pSC->m_param.bScaledArith == FALSE) {
                 for(iRow = iFirstRow; iRow < cHeight; iRow ++)
@@ -1318,7 +1358,8 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         case Y_ONLY:
         case YUV_444:
         case NCOMPONENT:
-            outputNChannel(pSC, iFirstRow, iFirstColumn, cWidth, cHeight, iShift, iBias);
+            if(outputNChannel(pSC, iFirstRow, iFirstColumn, cWidth, cHeight, iShift, iBias) == ICERR_ERROR)
+                return ICERR_ERROR;
             break;
 
         case YUV_422:
@@ -1327,6 +1368,9 @@ Int outputMBRow(CWMImageStrCodec * pSC)
                 const ORIENTATION oO = pSC->WMII.oOrientation;
                 const size_t i0 = ((oO == O_FLIPH || oO == O_FLIPVH || oO == O_RCW_FLIPV || oO == O_RCW_FLIPVH) ? 1 : 0), i1 = 1 - i0;
                 Offsets_SanityCheck(cWidth >> 1, cHeight);
+                Ptr_NullCheck(pY);
+                Ptr_NullCheck(pU);
+                Ptr_NullCheck(pV);
 
                 for(iRow = iFirstRow; iRow < cHeight; iRow ++){
                     for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn += 2){
@@ -1364,6 +1408,9 @@ Int outputMBRow(CWMImageStrCodec * pSC)
                 const ORIENTATION oO = pSC->WMII.oOrientation;
                 const size_t i0 = iS4[oO][0], i1 = iS4[oO][1], i2 = iS4[oO][2], i3 = iS4[oO][3];
                 Offsets_SanityCheck(cWidth >> 1, cHeight >> 1);
+                Ptr_NullCheck(pY);
+                Ptr_NullCheck(pU);
+                Ptr_NullCheck(pV);
 
                 for(iRow = iFirstRow; iRow < cHeight; iRow += 2){
                     for(iColumn = iFirstColumn, iY = pOffsetY[iRow >> 1]; iColumn < cWidth; iColumn += 2){
@@ -1407,8 +1454,10 @@ Int outputMBRow(CWMImageStrCodec * pSC)
                 const PixelI iBias1 = (32768 >> nLen) << iShift;
                 const PixelI iBias2 = iBias - iBias1;
                 Offsets_SanityCheck(cWidth, cHeight);
-                if(pK == NULL) // Sanity check!
-                    return ICERR_ERROR;
+                Ptr_NullCheck(pY);
+                Ptr_NullCheck(pU);
+                Ptr_NullCheck(pV);
+                Ptr_NullCheck(pK);
 
                 for(iRow = iFirstRow; iRow < cHeight; iRow++){
                     for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn++){
@@ -1444,6 +1493,9 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         {
             PixelI r, g, b;
             Offsets_SanityCheck(cWidth, cHeight);
+            Ptr_NullCheck(pY);
+            Ptr_NullCheck(pU);
+            Ptr_NullCheck(pV);
 
             for(iRow = iFirstRow; iRow < cHeight; iRow ++)
                 for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn ++){
@@ -1465,7 +1517,8 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         case Y_ONLY:
         case YUV_444:
         case NCOMPONENT:
-            outputNChannel(pSC, iFirstRow, iFirstColumn, cWidth, cHeight, iShift, iBias);
+            if(outputNChannel(pSC, iFirstRow, iFirstColumn, cWidth, cHeight, iShift, iBias) == ICERR_ERROR)
+                return ICERR_ERROR;
             break;
 
         case CMYK:
@@ -1473,8 +1526,10 @@ Int outputMBRow(CWMImageStrCodec * pSC)
                 PixelI c, m, y, k;
                 PixelI * pK = pSC->a0MBbuffer[3];
                 Offsets_SanityCheck(cWidth, cHeight);
-                if(pK == NULL) // Sanity check!
-                    return ICERR_ERROR;
+                Ptr_NullCheck(pY);
+                Ptr_NullCheck(pU);
+                Ptr_NullCheck(pV);
+                Ptr_NullCheck(pK);
 
                 for(iRow = iFirstRow; iRow < cHeight; iRow++){
                     for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn++){
@@ -1509,6 +1564,9 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         {
             PixelI r, g, b;
             Offsets_SanityCheck(cWidth, cHeight);
+            Ptr_NullCheck(pY);
+            Ptr_NullCheck(pU);
+            Ptr_NullCheck(pV);
 
             for(iRow = iFirstRow; iRow < cHeight; iRow ++){
                 for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn ++){
@@ -1531,7 +1589,8 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         case Y_ONLY:
         case YUV_444:
         case NCOMPONENT:
-            outputNChannel(pSC, iFirstRow, iFirstColumn, cWidth, cHeight, iShift, iBias);
+            if(outputNChannel(pSC, iFirstRow, iFirstColumn, cWidth, cHeight, iShift, iBias) == ICERR_ERROR)
+                return ICERR_ERROR;
             break;
 
         default:
@@ -1549,6 +1608,9 @@ Int outputMBRow(CWMImageStrCodec * pSC)
             {
                 PixelI r, g, b;
                 Offsets_SanityCheck(cWidth, cHeight);
+                Ptr_NullCheck(pY);
+                Ptr_NullCheck(pU);
+                Ptr_NullCheck(pV);
 
                 for(iRow = iFirstRow; iRow < cHeight; iRow ++){
                     for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn ++){
@@ -1572,7 +1634,8 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         case YUV_444:
         case NCOMPONENT:
         {
-            outputNChannel(pSC, iFirstRow, iFirstColumn, cWidth, cHeight, iShift, iBias);
+            if(outputNChannel(pSC, iFirstRow, iFirstColumn, cWidth, cHeight, iShift, iBias) == ICERR_ERROR)
+                return ICERR_ERROR;
             break;
         }
         default:
@@ -1590,6 +1653,9 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         {
             PixelI r, g, b;
             Offsets_SanityCheck(cWidth, cHeight);
+            Ptr_NullCheck(pY);
+            Ptr_NullCheck(pU);
+            Ptr_NullCheck(pV);
 
             for(iRow = iFirstRow; iRow < cHeight; iRow ++){
                 for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn ++){
@@ -1612,7 +1678,8 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         case Y_ONLY:
         case YUV_444:
         case NCOMPONENT:
-            outputNChannel(pSC, iFirstRow, iFirstColumn, cWidth, cHeight, iShift, iBias);
+            if(outputNChannel(pSC, iFirstRow, iFirstColumn, cWidth, cHeight, iShift, iBias) == ICERR_ERROR)
+                return ICERR_ERROR;
             break;
 
         default:
@@ -1630,6 +1697,9 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         {
             PixelI r, g, b;
             Offsets_SanityCheck(cWidth, cHeight);
+            Ptr_NullCheck(pY);
+            Ptr_NullCheck(pU);
+            Ptr_NullCheck(pV);
 
             for(iRow = iFirstRow; iRow < cHeight; iRow ++){
                 for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn ++){
@@ -1651,7 +1721,8 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         case Y_ONLY:
         case YUV_444:
         case NCOMPONENT:
-            outputNChannel(pSC, iFirstRow, iFirstColumn, cWidth, cHeight, iShift, iBias);
+            if(outputNChannel(pSC, iFirstRow, iFirstColumn, cWidth, cHeight, iShift, iBias) == ICERR_ERROR)
+                return ICERR_ERROR;
             break;
 
         default:
@@ -1668,6 +1739,9 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         if(!(cfExt == CF_RGB)) // sanity check
             return ICERR_ERROR;
         Offsets_SanityCheck(cWidth, cHeight);
+        Ptr_NullCheck(pY);
+        Ptr_NullCheck(pU);
+        Ptr_NullCheck(pV);
 
         for(iRow = iFirstRow; iRow < cHeight; iRow ++)
             for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn ++){
@@ -1695,6 +1769,9 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         if(!(cfExt == CF_RGB)) // sanity check
             return ICERR_ERROR;
         Offsets_SanityCheck(cWidth, cHeight);
+        Ptr_NullCheck(pY);
+        Ptr_NullCheck(pU);
+        Ptr_NullCheck(pV);
 
         for(iRow = iFirstRow; iRow < cHeight; iRow ++)
             for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn ++){
@@ -1722,6 +1799,9 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         if(!(cfExt == CF_RGB)) // sanity check
             return ICERR_ERROR;
         Offsets_SanityCheck(cWidth, cHeight);
+        Ptr_NullCheck(pY);
+        Ptr_NullCheck(pU);
+        Ptr_NullCheck(pV);
 
         for(iRow = iFirstRow; iRow < cHeight; iRow ++)
             for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn ++){
@@ -1752,6 +1832,7 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         if(!(cfExt == Y_ONLY && pSC->m_param.cfColorFormat == Y_ONLY)) // sanity check
             return ICERR_ERROR;
         Offsets_SanityCheck(cWidth, cHeight);
+        Ptr_NullCheck(pY);
 
         if(pSC->WMII.oOrientation < O_RCW)
             for(iRow = iFirstRow; iRow < cHeight; iRow ++) {

@@ -19,6 +19,9 @@ all the most common formats.
 > [!note]
 > Versions are tagged on Git only after OSS-Fuzz has confirmed that the issue has been resolved.
 
+- V1.4.9; 2026/12/11
+  - Add NULL checks on channel macroblock buffers in `outputMBRow`
+  - Add NULL checks on channel macroblock buffers in `outputNChannel`; it now returns an error code instead of `Void`
 - V1.4.8; 2026/12/09
   - Check `readIndexTable()` return value in `StrIODecInit`
   - Fix NULL read in `StrIODecTerm` when `ImageStrDecInit` fails early ([GHSA-q62j-h5pj-6328](https://github.com/mircomir/jxrlib/security/advisories/GHSA-q62j-h5pj-6328))
@@ -27,7 +30,7 @@ all the most common formats.
   - Reject plane size claims beyond 2^28 per side in `ReadWMIHeader`
   - Fix stale stream position on decoder re-init in `PKImageDecode_Copy_WMP`
 - V1.4.6; 2026/11/06
-  - Fix out-of-bounds READ of the LP quantizer in `DecodeMacroblockLowpass` (#67)
+  - Fix out-of-bounds READ of the LP quantizer in `DecodeMacroblockLowpass`
 - V1.4.5; 2026/11/03
   - Fix Null-dereference READ in `freeQuantizer`/`freeTileInfo` (OSS Fuzz [580512307](https://issues.oss-fuzz.com/issues/580512307))
   - Fix Unknown READ in `PKImageDecode_Copy_WMP` (OSS Fuzz [581106298](https://issues.oss-fuzz.com/issues/581106298))
