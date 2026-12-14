@@ -34,7 +34,7 @@
 // #include "xplatform_image.h"
 
 // added for Xcode PK universal binary
-#ifdef __ppc__
+#if defined(__APPLE__) && defined(__POWERPC__)
 #define _BIG__ENDIAN_
 #endif
 
