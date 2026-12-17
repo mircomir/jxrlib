@@ -63,7 +63,6 @@ Int initPostProc(struct tagPostProcInfo * strPostProcInfo[MAX_CHANNELS][2], size
                 if((((mbWidth + 2) >> 16) * sizeof(struct tagPostProcInfo)) & 0xffff0000)
                     return ICERR_ERROR;
             strPostProcInfo[j][i] = (struct tagPostProcInfo *)malloc_lim((mbWidth + 2) * sizeof(struct tagPostProcInfo));
-            assert(strPostProcInfo[j][i] != NULL);
             if(strPostProcInfo[j][i] == NULL){
                 return ICERR_ERROR;
             }
