@@ -624,14 +624,11 @@ Int outputNChannel(CWMImageStrCodec * pSC, size_t iFirstRow, size_t iFirstColumn
     size_t * pOffsetY = pSC->m_Dparam->pOffsetY + (pSC->cRow - 1) * 16;
     size_t iY;
 
-    assert(cChannel <= 16);
     // Sanity checks
     if(!(cChannel <= 16))
         return ICERR_ERROR;
-    assert((pSC->cRow - 1) * 16 + cHeight - 1 < pSC->m_Dparam->cbOffsetY / sizeof(size_t));
     if(!((pSC->cRow - 1) * 16 + cHeight - 1 < pSC->m_Dparam->cbOffsetY / sizeof(size_t)))
         return ICERR_ERROR;
-    assert(cWidth - 1 < pSC->m_Dparam->cbOffsetX / sizeof(size_t));
     if(!(cWidth - 1 < pSC->m_Dparam->cbOffsetX / sizeof(size_t)))
         return ICERR_ERROR;
     // !Sanity checks
@@ -968,8 +965,7 @@ Int outputMBRow(CWMImageStrCodec * pSC)
     // !Sanity checks
 
     if (pSC->m_pNextSC) {
-        assert (pSC->m_param.bScaledArith == pSC->m_pNextSC->m_param.bScaledArith);  // will be relaxed later
-        if(pSC->m_param.bScaledArith != pSC->m_pNextSC->m_param.bScaledArith)
+        if(pSC->m_param.bScaledArith != pSC->m_pNextSC->m_param.bScaledArith) // will be relaxed later
             return ICERR_ERROR;
     }
 
@@ -1735,7 +1731,6 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         PixelI r, g, b;
         U16 * pDst;
 
-        assert(cfExt == CF_RGB);
         if(!(cfExt == CF_RGB)) // sanity check
             return ICERR_ERROR;
         Offsets_SanityCheck(cWidth, cHeight);
@@ -1765,7 +1760,6 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         PixelI r, g, b;
         U16 * pDst;
 
-        assert(cfExt == CF_RGB);
         if(!(cfExt == CF_RGB)) // sanity check
             return ICERR_ERROR;
         Offsets_SanityCheck(cWidth, cHeight);
@@ -1795,7 +1789,6 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         PixelI r, g, b;
         U32 * pDst;
 
-        assert(cfExt == CF_RGB);
         if(!(cfExt == CF_RGB)) // sanity check
             return ICERR_ERROR;
         Offsets_SanityCheck(cWidth, cHeight);
