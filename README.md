@@ -22,6 +22,7 @@ all the most common formats.
 - V1.4.10; 2026/12/17
   - Fix reachable assertion abort in the 1bpp path of `outputMBRow` when the color format is not `Y_ONLY` (Debian bug [1156839](https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=1156839))
   - Add missing `Y_ONLY` guard in the 1bpp path of `decodeThumbnail`
+  - Reject invalid `biWidth`/`biHeight` (zero, negative or beyond 2^28) in `ParseBMPHeader` (Debian bug [1156845](https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=1156845))
 - V1.4.9; 2026/12/11
   - Fix Null-dereference READ in `outputMBRow` (OSS Fuzz [595541464](https://issues.oss-fuzz.com/issues/595541464))
   - Add NULL checks on channel macroblock buffers in `outputNChannel`; it now returns an error code instead of `Void`

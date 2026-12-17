@@ -320,6 +320,10 @@ ERR ParseBMPHeader(
             break;
     }
 
+    FailIf(bmpIH.iWidth <= 0 || bmpIH.iHeight <= 0 ||
+           bmpIH.iWidth > (I32)(1 << 28) || bmpIH.iHeight > (I32)(1 << 28),
+           WMP_errUnsupportedFormat);
+
     pID->uWidth = (U32)bmpIH.iWidth;
     pID->uHeight = (U32)bmpIH.iHeight;
 
