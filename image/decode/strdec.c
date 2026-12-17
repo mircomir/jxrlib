@@ -965,7 +965,7 @@ Int outputMBRow(CWMImageStrCodec * pSC)
     // !Sanity checks
 
     if (pSC->m_pNextSC) {
-        if(pSC->m_param.bScaledArith != pSC->m_pNextSC->m_param.bScaledArith) // will be relaxed later
+        if(pSC->m_param.bScaledArith != pSC->m_pNextSC->m_param.bScaledArith)
             return ICERR_ERROR;
     }
 
