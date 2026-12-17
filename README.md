@@ -19,6 +19,9 @@ all the most common formats.
 > [!note]
 > Versions are tagged on Git only after OSS-Fuzz has confirmed that the issue has been resolved.
 
+- V1.4.10; 2026/12/17
+  - Fix reachable assertion abort in the 1bpp path of `outputMBRow` when the color format is not `Y_ONLY` (Debian bug [1156839](https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=1156839))
+  - Add missing `Y_ONLY` guard in the 1bpp path of `decodeThumbnail`
 - V1.4.9; 2026/12/11
   - Fix Null-dereference READ in `outputMBRow` (OSS Fuzz [595541464](https://issues.oss-fuzz.com/issues/595541464))
   - Add NULL checks on channel macroblock buffers in `outputNChannel`; it now returns an error code instead of `Void`

@@ -1828,7 +1828,6 @@ Int outputMBRow(CWMImageStrCodec * pSC)
     else if(bd == BD_1){
         const size_t iPos = pSC->WMII.cLeadingPadding;
         const Int iTh = (iShift > 0) ? (1 << (iShift - 1)) : 1;
-        assert(cfExt == Y_ONLY && pSC->m_param.cfColorFormat == Y_ONLY);
         if(!(cfExt == Y_ONLY && pSC->m_param.cfColorFormat == Y_ONLY)) // sanity check
             return ICERR_ERROR;
         Offsets_SanityCheck(cWidth, cHeight);
@@ -2563,7 +2562,8 @@ Int decodeThumbnail(CWMImageStrCodec * pSC)
         const size_t iPos = pSC->WMII.cLeadingPadding;
         Bool bBW;
         U8 cByte, cShift;
-        assert(cfExt == Y_ONLY && pSC->m_param.cfColorFormat == Y_ONLY);
+        if(!(cfExt == Y_ONLY && pSC->m_param.cfColorFormat == Y_ONLY)) // sanity check
+            return ICERR_ERROR;
         if(pSrcY == NULL) // Sanity check!
             return ICERR_ERROR;
 
