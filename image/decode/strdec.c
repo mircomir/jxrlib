@@ -3053,6 +3053,10 @@ Int StrDecTerm(CWMImageStrCodec* pSC)
 
         FreeCodingContextDec(pSC);
 
+        // free the post-processing row arrays (NULL-checked; never
+        // allocated when cPostProcStrength is 0 or initPostProc failed)
+        termPostProc(pSC->pPostProcInfo, pSC->m_param.cNumChannels);
+
         if (j == 0) {
             StrIODecTerm(pSC);
 
@@ -3655,9 +3659,11 @@ Int ImageStrDecInit(
     *pctxSC = (CTXSTRCODEC)pSC;
 
     if(pSC->WMII.cPostProcStrength){
-        initPostProc(pSC->pPostProcInfo, pSC->cmbWidth, pSC->m_param.cNumChannels);
+        // initPostProc leaves NULL entries on failure; the post-processors
+        // dereference them, so a failure here must abort the init.
+        Test(ICERR_OK == initPostProc(pSC->pPostProcInfo, pSC->cmbWidth, pSC->m_param.cNumChannels), WMP_errOutOfMemory);
         if (pSC->m_param.bAlphaChannel)
-            initPostProc(pNextSC->pPostProcInfo, pNextSC->cmbWidth, pNextSC->m_param.cNumChannels);
+            Test(ICERR_OK == initPostProc(pNextSC->pPostProcInfo, pNextSC->cmbWidth, pNextSC->m_param.cNumChannels), WMP_errOutOfMemory);
     }
 
     PERFTIMER_STOP(pSC->m_fMeasurePerf, pSC->m_ptEncDecPerf);
