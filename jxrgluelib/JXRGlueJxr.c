@@ -1947,22 +1947,14 @@ ERR PKImageDecode_Copy_WMP(
     U32 cThumbnailScale;
     U32 linesperMBRow;
     CWMImageBufferInfo wmiBI = { 0 };
-#ifdef REENTRANT_MODE
     U8 *pbLowMemAdj = NULL;
     U32 i, cMBRow;
     U32 cMBRowStart;
-#endif // REENTRANT_MODE
     struct WMPStream* pWS = pID->pStream;
     U8 tempAlphaMode = 0;
     wmiBI.pv = pb;
     wmiBI.cLine = pRect->Height;
     wmiBI.cbStride = cbStride;
-#ifdef REENTRANT_MODE
-    // In REENTRANT_MODE, we allow rectangles with any top left corner (not just (0,0))
-#else
-    FailIf(0 != pRect->X, WMP_errInvalidParameter);
-    FailIf(0 != pRect->Y, WMP_errInvalidParameter);
-#endif // REENTRANT_MODE
 
     cThumbnailScale = 1;
     if (pID->WMP.wmiI.cThumbnailWidth > 0)
@@ -1980,10 +1972,8 @@ ERR PKImageDecode_Copy_WMP(
     // fail cleanly instead of triggering a floating-point exception.
     FailIf(0 == linesperMBRow, WMP_errFail);
 
-#ifdef REENTRANT_MODE
     if (0 == pID->WMP.DecoderCurrMBRow)
     {
-#endif // REENTRANT_MODE
     // Set the fPaddedUserBuffer if the following conditions are met
     if (0 == ((size_t)pb % 128) &&    // Frame buffer is aligned to 128-byte boundary
         0 == (pRect->Height % 16) &&        // Horizontal resolution is multiple of 16
@@ -1994,9 +1984,7 @@ ERR PKImageDecode_Copy_WMP(
         // Note that there are additional conditions in strdec_x86.c's strDecOpt
         // which could prevent optimization from being engaged
     }
-#ifdef REENTRANT_MODE
     }
-#endif // REENTRANT_MODE
     //if(pID->WMP.wmiSCP.uAlphaMode != 1)
     if((!pID->WMP.bHasAlpha) || (pID->WMP.wmiSCP.uAlphaMode != 1))
     {
@@ -2006,7 +1994,6 @@ ERR PKImageDecode_Copy_WMP(
             pID->WMP.wmiSCP.uAlphaMode = 0;
         }
         pID->WMP.wmiSCP.fMeasurePerf = TRUE;
-#ifdef REENTRANT_MODE
         if (0 == pID->WMP.DecoderCurrMBRow)
         {
             FailIf(NULL == pID->WMP.wmiSCP.pWStream, WMP_errFail);
@@ -2094,12 +2081,6 @@ ERR PKImageDecode_Copy_WMP(
             pID->WMP.DecoderCurrMBRow = cMBRow; // Set to next possible MBRow that is decodable
         }
 
-#else
-        FailIf(ICERR_OK != ImageStrDecInit(&pID->WMP.wmiI, &pID->WMP.wmiSCP, &pID->WMP.ctxSC), WMP_errFail);
-        FailIf(ICERR_OK != ImageStrDecDecode(pID->WMP.ctxSC, &wmiBI), WMP_errFail);
-        FailIf(ICERR_OK != ImageStrDecTerm(pID->WMP.ctxSC), WMP_errFail);
-#endif //REENTRANT_MODE
-
         if(pID->WMP.bHasAlpha)//planar alpha
         {
             pID->WMP.wmiSCP.uAlphaMode = tempAlphaMode;
@@ -2143,7 +2124,6 @@ ERR PKImageDecode_Copy_WMP(
 
         pID->WMP.wmiSCP_Alpha.fMeasurePerf = TRUE;
         Call(pWS->SetPos(pWS, pID->WMP.wmiDEMisc.uAlphaOffset));
-#ifdef REENTRANT_MODE
         if (0 == pID->WMP.DecoderCurrAlphaMBRow) // add this to WMP struct!
         {
             FailIf(ICERR_OK != ImageStrDecInit(&pID->WMP.wmiI_Alpha, &pID->WMP.wmiSCP_Alpha, &pID->WMP.ctxSC_Alpha), WMP_errFail);
@@ -2182,11 +2162,6 @@ ERR PKImageDecode_Copy_WMP(
             pID->WMP.DecoderCurrAlphaMBRow = cMBRow; // Set to next possible MBRow that is decodable
         }
         wmiBI.pv = pb;
-#else
-        FailIf(ICERR_OK != ImageStrDecInit(&pID->WMP.wmiI_Alpha, &pID->WMP.wmiSCP_Alpha, &pID->WMP.ctxSC_Alpha), WMP_errFail);
-        FailIf(ICERR_OK != ImageStrDecDecode(pID->WMP.ctxSC_Alpha, &wmiBI), WMP_errFail);
-        FailIf(ICERR_OK != ImageStrDecTerm(pID->WMP.ctxSC_Alpha), WMP_errFail);
-#endif //REENTRANT_MODE
     }
 
     pID->idxCurrentLine += pRect->Height;

@@ -784,59 +784,6 @@ Int outputNChannel(CWMImageStrCodec * pSC, size_t iFirstRow, size_t iFirstColumn
     return ICERR_OK;
 }
 
-static void fixup_Y_ONLY_to_Others(
-    const CWMImageStrCodec* pSC,
-    const CWMImageBufferInfo* pBI)
-{
-    const CWMImageInfo* pII = &pSC->WMII;
-    const CWMIStrCodecParam* pSCP = &pSC->WMISCP;
-    size_t cWidth = 0, cHeight = 0;
-    size_t idxY = 0, idxX = 0;
-
-    if (CF_RGB != pII->cfColorFormat || Y_ONLY != pSCP->cfColorFormat)
-        return;
-
-    cWidth = 0 != pII->cROIWidth ? pII->cROIWidth : pII->cWidth;
-    cHeight = 0 != pII->cROIHeight ? pII->cROIHeight : pII->cHeight;
-
-#define fixup(type, nCh) \
-    for (idxY = 0; idxY < cHeight; ++idxY) \
-    { \
-        type * pT = (type *)((U8*)pBI->pv + pBI->cbStride * idxY); \
-        for (idxX = 0; idxX < cWidth; ++idxX) \
-        { \
-            pT[2] = pT[1] = pT[0]; \
-            pT += nCh; \
-        } \
-    } \
-    break
-
-    switch (pII->bdBitDepth)
-    {
-        case BD_8:
-            fixup(U8, (pII->cBitsPerUnit >> 3));
-            break;
-
-        case BD_16:
-        case BD_16S:
-        case BD_16F:
-            fixup(U16, (pII->cBitsPerUnit >> 3) / sizeof(U16));
-            break;
-
-        case BD_32:
-        case BD_32S:
-        case BD_32F:
-            fixup(U32, (pII->cBitsPerUnit >> 3) / sizeof(float));
-            break;
-
-        case BD_5:
-        case BD_10:
-        case BD_565:
-        default:
-            break;
-    }
-}
-
 // centralized alpha channel color conversion, small perf penalty
 Int outputMBRowAlpha(CWMImageStrCodec * pSC)
 {
@@ -1854,7 +1801,6 @@ Int outputMBRow(CWMImageStrCodec * pSC)
         if(outputMBRowAlpha(pSC) != ICERR_OK)
             return ICERR_ERROR;
 
-#ifdef REENTRANT_MODE
     pSC->WMIBI.cLinesDecoded = cHeight - iFirstRow;
 
     if (CF_RGB == pSC->WMII.cfColorFormat && Y_ONLY == pSC->WMISCP.cfColorFormat)
@@ -1900,7 +1846,6 @@ Int outputMBRow(CWMImageStrCodec * pSC)
                 break;
         }
     }
-#endif
 
 #undef OffsetY_SanityCheck
 #undef OffsetX_SanityCheck
@@ -2648,7 +2593,6 @@ Int decodeThumbnail(CWMImageStrCodec * pSC)
         if(decodeThumbnailAlpha(pSC, nBits, cMul, rShiftY) != ICERR_OK)
             return ICERR_ERROR;
 
-#ifdef REENTRANT_MODE
     pSC->WMIBI.cLinesDecoded = ( cHeight - iFirstRow + tScale - 1 ) / tScale;
     if (CF_RGB == pSC->WMII.cfColorFormat && Y_ONLY == pSC->WMISCP.cfColorFormat)
     {
@@ -2689,7 +2633,6 @@ break
                 break;
         }
     }
-#endif
 
     return ICERR_OK;
 }
@@ -3721,11 +3664,8 @@ Cleanup:
 
 Int ImageStrDecDecode(
     CTXSTRCODEC ctxSC,
-    const CWMImageBufferInfo* pBI
-#ifdef REENTRANT_MODE
-    , size_t *pcDecodedLines
-#endif
-    )
+    const CWMImageBufferInfo* pBI,
+    size_t *pcDecodedLines)
 {
     CWMImageStrCodec* pSC = (CWMImageStrCodec*)ctxSC;
     CWMImageStrCodec* pNextSC = pSC->m_pNextSC;
@@ -3746,7 +3686,6 @@ Int ImageStrDecDecode(
 
     pSC->WMIBI = *pBI;
 
-#ifdef REENTRANT_MODE
     if (0 == pSC->WMIBI.uiFirstMBRow)
     {
         setROI(pSC);
@@ -3755,13 +3694,6 @@ Int ImageStrDecDecode(
             setROI(pNextSC);
         }
     }
-#else
-    setROI(pSC);
-    if (pNextSC) {
-        pNextSC->WMIBI = pSC->WMIBI;
-        setROI(pNextSC);
-    }
-#endif // REENTRANT_MODE
 
 // optimization flags can be defined only after ROI is set!
 #if defined(WMP_OPT_SSE2) || defined(WMP_OPT_CC_DEC) || defined(WMP_OPT_TRFM_DEC)
@@ -3770,7 +3702,6 @@ Int ImageStrDecDecode(
 
     cMBRow = (pSC->m_Dparam->bDecodeFullFrame ? pSC->cmbHeight : ((pSC->m_Dparam->cROIBottomY + 16) >> 4));
 
-#ifdef REENTRANT_MODE
     if (0 == pSC->WMIBI.uiFirstMBRow)
     {
         if(initLookupTables(pSC) != ICERR_OK)
@@ -3778,36 +3709,11 @@ Int ImageStrDecDecode(
         if (pNextSC && initLookupTables(pNextSC) != ICERR_OK)
             return ICERR_ERROR;
     }
-#else
-    if(initLookupTables(pSC) != ICERR_OK)
-        return ICERR_ERROR;
-    if (pNextSC && initLookupTables(pNextSC) != ICERR_OK)
-        return ICERR_ERROR;
-#endif // REENTRANT_MODE
 
-#ifndef REENTRANT_MODE
-    if(pSC->WMII.bdBitDepth == BD_1){
-        size_t i;
-
-
-        for(i = 0; i < pSC->WMIBI.cLine; i ++)
-            memset(pSC->WMIBI.pv, 0, pSC->WMIBI.cbStride);
-    }
-#endif
 
     //================================
     // top row
-#ifdef REENTRANT_MODE
-#else
-    pSC->cRow = 0;
-    ProcessLeft = pSC->ProcessTopLeft;
-    ProcessCenter = pSC->ProcessTop;
-    ProcessRight = pSC->ProcessTopRight;
-    Transform = pSC->m_param.cSubVersion == CODEC_SUBVERSION ?
-        invTransformMacroblock : invTransformMacroblock_alteredOperators_hard;
-#endif // REENTRANT_MODE
 
-#ifdef REENTRANT_MODE
     for (pSC->cRow = pSC->WMIBI.uiFirstMBRow; pSC->cRow <= pSC->WMIBI.uiLastMBRow; pSC->cRow++)
     {
         // const COLORFORMAT cfExt = (pSC->m_param.cfColorFormat == Y_ONLY ? Y_ONLY : pSC->WMII.cfColorFormat);
@@ -3836,12 +3742,6 @@ Int ImageStrDecDecode(
             ProcessRight = pSC->ProcessRight;
             Transform = pSC->TransformCenter;
         }
-#else
-    //================================
-    // central rows
-    for(pSC->cRow = 0; pSC->cRow <= cMBRow; pSC->cRow++)
-    {
-#endif // REENTRANT_MODE
         pSC->cColumn = 0;
         initMRPtr(pSC);
         /** zero out the transform coefficients (pull this out to once per MB row) **/
@@ -3885,30 +3785,8 @@ Int ImageStrDecDecode(
 
         advanceOneMBRow(pSC);
         swapMRPtr(pSC);
-#ifdef REENTRANT_MODE
         *pcDecodedLines = pSC->WMIBI.cLinesDecoded;
-#else
-        if (pSC->cRow == cMBRow - 1) {
-        //================================
-        // bottom row
-            ProcessLeft = pSC->ProcessBottomLeft;
-            ProcessCenter = pSC->ProcessBottom;
-            ProcessRight = pSC->ProcessBottomRight;
-            Transform = pSC->m_param.cSubVersion == CODEC_SUBVERSION ?
-                invTransformMacroblock : invTransformMacroblock_alteredOperators_hard;
-        }
-        else {
-            ProcessLeft = pSC->ProcessLeft;
-            ProcessCenter = pSC->ProcessCenter;
-            ProcessRight = pSC->ProcessRight;
-            Transform = pSC->TransformCenter;
-        }
-#endif // REENTRANT_MODE
     }
-
-#ifndef REENTRANT_MODE
-    fixup_Y_ONLY_to_Others(pSC, pBI);
-#endif // REENTRANT_MODE
 
     PERFTIMER_STOP(pSC->m_fMeasurePerf, pSC->m_ptEncDecPerf);
     return ICERR_OK;
