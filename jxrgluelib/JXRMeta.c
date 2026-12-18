@@ -183,7 +183,7 @@ Cleanup:
 
 
 
-ERR BufferCalcIFDSize(const U8* pbdata, size_t cbdata, U32 ofsifd, U8 endian, U32* pcbifd)
+ERR BufferCalcIFDSizePrivate(const U8* pbdata, size_t cbdata, U32 ofsifd, U8 endian, U32* pcbifd, U32 rcnt)
 {
     ERR err = WMP_errSuccess;
     U16 cDir;
@@ -193,6 +193,12 @@ ERR BufferCalcIFDSize(const U8* pbdata, size_t cbdata, U32 ofsifd, U8 endian, U3
     U32 cbEXIFIFD = 0;
     U32 cbGPSInfoIFD = 0;
     U32 cbInteroperabilityIFD = 0;
+
+    // sanity check: avoid infinite recursion
+    if (rcnt > 10)
+    {
+        Call(WMP_errFail);
+    }
 
     *pcbifd = 0;
     Call(getbfwe(pbdata, cbdata, ofsifd, &cDir, endian));
@@ -214,15 +220,15 @@ ERR BufferCalcIFDSize(const U8* pbdata, size_t cbdata, U32 ofsifd, U8 endian, U3
         FailIf(type == 0 || type >= sizeof(IFDEntryTypeSizes) / sizeof(IFDEntryTypeSizes[0]), WMP_errFail);
         if ( tag == WMP_tagEXIFMetadata )
         {
-            Call(BufferCalcIFDSize(pbdata, cbdata, value, endian, &cbEXIFIFD));
+            Call(BufferCalcIFDSizePrivate(pbdata, cbdata, value, endian, &cbEXIFIFD, rcnt + 1));
         }
         else if ( tag == WMP_tagGPSInfoMetadata )
         {
-            Call(BufferCalcIFDSize(pbdata, cbdata, value, endian, &cbGPSInfoIFD));
+            Call(BufferCalcIFDSizePrivate(pbdata, cbdata, value, endian, &cbGPSInfoIFD, rcnt + 1));
         }
         else if ( tag == WMP_tagInteroperabilityIFD )
         {
-            Call(BufferCalcIFDSize(pbdata, cbdata, value, endian, &cbInteroperabilityIFD));
+            Call(BufferCalcIFDSizePrivate(pbdata, cbdata, value, endian, &cbInteroperabilityIFD, rcnt + 1));
         }
         else
         {
@@ -243,6 +249,12 @@ ERR BufferCalcIFDSize(const U8* pbdata, size_t cbdata, U32 ofsifd, U8 endian, U3
 
 Cleanup:
     return err;
+}
+
+ERR BufferCalcIFDSize(const U8* pbdata, size_t cbdata, U32 ofsifd, U8 endian, U32* pcbifd)
+{
+    U32 rcnt = 0;
+    return BufferCalcIFDSizePrivate(pbdata, cbdata, ofsifd, endian, pcbifd, rcnt);
 }
 
 
@@ -332,7 +344,7 @@ ERR StreamCalcIFDSize(struct WMPStream* pWS, U32 uIFDOfs, U32 *pcbifd)
 // src IFD is arbitrary endian, arbitrary data arrangement
 // dst IFD is little endian, data arranged in tag order
 // dst IFD tags are ordered the same as src IFD so src IFD tags must be in order
-ERR BufferCopyIFD(const U8* pbsrc, U32 cbsrc, U32 ofssrc, U8 endian, U8* pbdst, U32 cbdst, U32* pofsdst)
+ERR BufferCopyIFDPrivate(const U8* pbsrc, U32 cbsrc, U32 ofssrc, U8 endian, U8* pbdst, U32 cbdst, U32* pofsdst, U32 rcnt)
 {
     ERR err = WMP_errSuccess;
     U16 cDir;
@@ -348,6 +360,12 @@ ERR BufferCopyIFD(const U8* pbsrc, U32 cbsrc, U32 ofssrc, U8 endian, U8* pbdst, 
     U32 ofssrcdir;
     U32 ofsdstdir;
     U32 ofsnextifd;
+
+    // sanity check: avoid infinite recursion
+    if (rcnt > 10)
+    {
+        Call(WMP_errFail);
+    }
 
     Call(getbfwe(pbsrc, cbsrc, ofssrc, &cDir, endian));
     Call(setbfw(pbdst, cbdst, ofsdst, cDir));
@@ -458,24 +476,30 @@ ERR BufferCopyIFD(const U8* pbsrc, U32 cbsrc, U32 ofssrc, U8 endian, U8* pbdst, 
     {
         ofsdstnextdata += ( ofsdstnextdata & 1 );
         Call(setbfdw(pbdst, cbdst, ofsEXIFIFDEntry + 2 * sizeof(U16) + sizeof(U32), ofsdstnextdata));
-        Call(BufferCopyIFD(pbsrc, cbsrc, ofsEXIFIFD, endian, pbdst, cbdst, &ofsdstnextdata));
+        Call(BufferCopyIFDPrivate(pbsrc, cbsrc, ofsEXIFIFD, endian, pbdst, cbdst, &ofsdstnextdata, rcnt + 1));
     }
     if ( ofsGPSInfoIFDEntry != 0 )
     {
         ofsdstnextdata += ( ofsdstnextdata & 1 );
         Call(setbfdw(pbdst, cbdst, ofsGPSInfoIFDEntry + 2 * sizeof(U16) + sizeof(U32), ofsdstnextdata));
-        Call(BufferCopyIFD(pbsrc, cbsrc, ofsGPSInfoIFD, endian, pbdst, cbdst, &ofsdstnextdata));
+        Call(BufferCopyIFDPrivate(pbsrc, cbsrc, ofsGPSInfoIFD, endian, pbdst, cbdst, &ofsdstnextdata, rcnt + 1));
     }
     if ( ofsInteroperabilityIFDEntry != 0 )
     {
         ofsdstnextdata += ( ofsdstnextdata & 1 );
         Call(setbfdw(pbdst, cbdst, ofsInteroperabilityIFDEntry + 2 * sizeof(U16) + sizeof(U32), ofsdstnextdata));
-        Call(BufferCopyIFD(pbsrc, cbsrc, ofsInteroperabilityIFD, endian, pbdst, cbdst, &ofsdstnextdata));
+        Call(BufferCopyIFDPrivate(pbsrc, cbsrc, ofsInteroperabilityIFD, endian, pbdst, cbdst, &ofsdstnextdata, rcnt + 1));
     }
     *pofsdst = ofsdstnextdata;
 
 Cleanup:
     return err;
+}
+
+ERR BufferCopyIFD(const U8* pbsrc, U32 cbsrc, U32 ofssrc, U8 endian, U8* pbdst, U32 cbdst, U32* pofsdst)
+{
+    U32 rcnt = 0;
+    return BufferCopyIFDPrivate(pbsrc, cbsrc, ofssrc, endian, pbdst, cbdst, pofsdst, rcnt);
 }
 
 
@@ -484,7 +508,7 @@ Cleanup:
 // src IFD is little endian, arbitrary data arrangement
 // dst IFD is little endian, data arranged in tag order
 // dst IFD tags are ordered the same as src IFD so src IFD tags must be in order
-ERR StreamCopyIFD(struct WMPStream* pWS, U32 ofssrc, U8* pbdst, U32 cbdst, U32* pofsdst)
+ERR StreamCopyIFDPrivate(struct WMPStream* pWS, U32 ofssrc, U8* pbdst, U32 cbdst, U32* pofsdst, U32 rcnt)
 {
     ERR err = WMP_errSuccess;
     size_t offCurPos = 0;
@@ -502,6 +526,12 @@ ERR StreamCopyIFD(struct WMPStream* pWS, U32 ofssrc, U8* pbdst, U32 cbdst, U32* 
     U32 ofssrcdir;
     U32 ofsdstdir;
     U32 ofsnextifd;
+
+    // sanity check: avoid infinite recursion
+    if (rcnt > 10)
+    {
+        Call(WMP_errFail);
+    }
 
     Call(pWS->GetPos(pWS, &offCurPos));
     GetPosOK = TRUE;
@@ -575,19 +605,19 @@ ERR StreamCopyIFD(struct WMPStream* pWS, U32 ofssrc, U8* pbdst, U32 cbdst, U32* 
     {
         ofsdstnextdata += ( ofsdstnextdata & 1 );
         Call(setbfdw(pbdst, cbdst, ofsEXIFIFDEntry + 2 * sizeof(U16) + sizeof(U32), ofsdstnextdata));
-        Call(StreamCopyIFD(pWS, ofsEXIFIFD, pbdst, cbdst, &ofsdstnextdata));
+        Call(StreamCopyIFDPrivate(pWS, ofsEXIFIFD, pbdst, cbdst, &ofsdstnextdata, rcnt + 1));
     }
     if ( ofsGPSInfoIFDEntry != 0 )
     {
         ofsdstnextdata += ( ofsdstnextdata & 1 );
         Call(setbfdw(pbdst, cbdst, ofsGPSInfoIFDEntry + 2 * sizeof(U16) + sizeof(U32), ofsdstnextdata));
-        Call(StreamCopyIFD(pWS, ofsGPSInfoIFD, pbdst, cbdst, &ofsdstnextdata));
+        Call(StreamCopyIFDPrivate(pWS, ofsGPSInfoIFD, pbdst, cbdst, &ofsdstnextdata, rcnt + 1));
     }
     if ( ofsInteroperabilityIFDEntry != 0 )
     {
         ofsdstnextdata += ( ofsdstnextdata & 1 );
         Call(setbfdw(pbdst, cbdst, ofsInteroperabilityIFDEntry + 2 * sizeof(U16) + sizeof(U32), ofsdstnextdata));
-        Call(StreamCopyIFD(pWS, ofsInteroperabilityIFD, pbdst, cbdst, &ofsdstnextdata));
+        Call(StreamCopyIFDPrivate(pWS, ofsInteroperabilityIFD, pbdst, cbdst, &ofsdstnextdata, rcnt + 1));
     }
     *pofsdst = ofsdstnextdata;
 
@@ -595,6 +625,12 @@ Cleanup:
     if ( GetPosOK )
         Call(pWS->SetPos(pWS, offCurPos));
     return err;
+}
+
+ERR StreamCopyIFD(struct WMPStream* pWS, U32 ofssrc, U8* pbdst, U32 cbdst, U32* pofsdst)
+{
+    U32 rcnt = 0;
+    return StreamCopyIFDPrivate(pWS, ofssrc, pbdst, cbdst, pofsdst, rcnt);
 }
 
 
