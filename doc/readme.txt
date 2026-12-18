@@ -28,13 +28,6 @@ file format and compression technology.
 Assuming the installation dir is C:\jxrlib, all the paths mentioned below are 
 relative to this base path.
 
-   The Visual Studio 2012 main solution is:
-   jxrencoderdecoder\JXR_vc11.sln
-
-   Build JXR.sln Debug Configuration, you will get:
-   jxrencoderdecoder\Debug\JXRDecApp\JXRDecApp.exe
-   jxrencoderdecoder\Debug\JXREncApp\JXREncApp.exe
-
 The main directory contains a Unix/Linux compatible make file for building the
 encoder and decoder, and associated libraries, including support for big endian
 or little endian processor architecture by setting BIG_ENDIAN=1 at build time.

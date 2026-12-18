@@ -91,6 +91,10 @@ Void termPostProc(struct tagPostProcInfo * strPostProcInfo[MAX_CHANNELS][2], siz
     for(j = 0; j < iNumChannels; j ++){
         for(i = 0; i < 2; i ++){
             if(strPostProcInfo[j][i] != NULL){
+                // initPostProc() allocated mbWidth+2 elements and advanced the
+                // stored pointer by one, so that p[-1] and p[mbWidth] are valid
+                // sentinel slots and the post-processors need no boundary
+                // checks; free() requires the original block start.
                 free(strPostProcInfo[j][i] - 1);
             }
         }
