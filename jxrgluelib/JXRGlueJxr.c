@@ -795,8 +795,6 @@ ERR PKImageEncode_EncodeContent_Init(
         0 == (cbStride % 128))                  // Stride is a multiple of 128 bytes
     {
         pIE->WMP.wmiI.fPaddedUserBuffer = TRUE;
-        // Note that there are additional conditions in strenc_x86.c's strEncOpt
-        // which could prevent optimization from being engaged
     }
 
     //if (pIE->WMP.bHasAlpha)
@@ -1981,8 +1979,6 @@ ERR PKImageDecode_Copy_WMP(
         0 == (cbStride % 128))              // Stride is a multiple of 128 bytes
     {
         pID->WMP.wmiI.fPaddedUserBuffer = TRUE;
-        // Note that there are additional conditions in strdec_x86.c's strDecOpt
-        // which could prevent optimization from being engaged
     }
     }
     //if(pID->WMP.wmiSCP.uAlphaMode != 1)
