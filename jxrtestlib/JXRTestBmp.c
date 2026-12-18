@@ -286,7 +286,7 @@ ERR ParseBMPHeader(
             {
                 pID->guidPixFormat = GUID_PKPixelFormat16bppRGB555;
             }
-            if (BI_RGB565_MASK_B == rguColorTable[0] && BI_RGB565_MASK_G == rguColorTable[1] && BI_RGB565_MASK_R == rguColorTable[2])
+            else if (BI_RGB565_MASK_B == rguColorTable[0] && BI_RGB565_MASK_G == rguColorTable[1] && BI_RGB565_MASK_R == rguColorTable[2])
             {
                 pID->guidPixFormat = GUID_PKPixelFormat16bppRGB565;
             }
