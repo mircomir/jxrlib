@@ -784,6 +784,15 @@ Int outputNChannel(CWMImageStrCodec * pSC, size_t iFirstRow, size_t iFirstColumn
     return ICERR_OK;
 }
 
+// Sanity checks
+#define Ptr_SanityCheck(WMIBI, pDst, T) \
+    if((pDst) > (T*)((U8*)WMIBI.pv + WMIBI.cbStride * WMIBI.cLine - 1 - (sizeof(T) - 1))) \
+        return ICERR_ERROR
+#define Ptr_NullCheck(p) \
+    if((p) == NULL) \
+        return ICERR_ERROR
+// !Sanity checks
+
 // centralized alpha channel color conversion, small perf penalty
 Int outputMBRowAlpha(CWMImageStrCodec * pSC)
 {
@@ -812,7 +821,9 @@ Int outputMBRowAlpha(CWMImageStrCodec * pSC)
             for(iRow = iFirstRow; iRow < cHeight; iRow ++)
                 for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn ++){
                     PixelI a = ((pA[((iColumn >> 4) << 8) + idxCC[iRow][iColumn & 15]] + iBias) >> iShift);
-                    ((U8 *)pSC->WMIBI.pv + pOffsetX[iColumn] + iY)[iAlphaPos] = _CLIP8(a);
+                    U8 *pDst = (U8 *)pSC->WMIBI.pv + pOffsetX[iColumn] + iY;
+                    Ptr_SanityCheck(pSC->WMIBI, pDst + iAlphaPos, U8);
+                    pDst[iAlphaPos] = _CLIP8(a);
                 }
         }
         else if(bd == BD_16){
@@ -821,7 +832,9 @@ Int outputMBRowAlpha(CWMImageStrCodec * pSC)
             for(iRow = iFirstRow; iRow < cHeight; iRow ++)
                 for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn ++){
                     PixelI a = (((pA[((iColumn >> 4) << 8) + idxCC[iRow][iColumn & 15]] + iBias) >> iShift) << nLen);
-                    ((U16 *)pSC->WMIBI.pv + pOffsetX[iColumn] + iY)[iAlphaPos] = _CLIPU16(a);
+                    U16 *pDst = (U16 *)pSC->WMIBI.pv + pOffsetX[iColumn] + iY;
+                    Ptr_SanityCheck(pSC->WMIBI, pDst + iAlphaPos, U16);
+                    pDst[iAlphaPos] = _CLIPU16(a);
                 }
         }
         else if(bd == BD_16S){
@@ -830,7 +843,9 @@ Int outputMBRowAlpha(CWMImageStrCodec * pSC)
             for(iRow = iFirstRow; iRow < cHeight; iRow ++)
                 for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn ++){
                     PixelI a = (((pA[((iColumn >> 4) << 8) + idxCC[iRow][iColumn & 15]] + iBias) >> iShift) << nLen);
-                    ((I16 *)pSC->WMIBI.pv + pOffsetX[iColumn] + iY)[iAlphaPos] = _CLIP16(a);
+                    I16 *pDst = (I16 *)pSC->WMIBI.pv + pOffsetX[iColumn] + iY;
+                    Ptr_SanityCheck(pSC->WMIBI, pDst + iAlphaPos, I16);
+                    pDst[iAlphaPos] = _CLIP16(a);
                 }
         }
         else if(bd == BD_16F){
@@ -839,7 +854,9 @@ Int outputMBRowAlpha(CWMImageStrCodec * pSC)
             for(iRow = iFirstRow; iRow < cHeight; iRow ++)
                 for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn ++){
                     PixelI a = ((pA[((iColumn >> 4) << 8) + idxCC[iRow][iColumn & 15]] + iBias) >> iShift);
-                    ((U16 *)pSC->WMIBI.pv + pOffsetX[iColumn] + iY)[iAlphaPos] = backwardHalf(a);
+                    U16 *pDst = (U16 *)pSC->WMIBI.pv + pOffsetX[iColumn] + iY;
+                    Ptr_SanityCheck(pSC->WMIBI, pDst + iAlphaPos, U16);
+                    pDst[iAlphaPos] = backwardHalf(a);
                 }
         }
         else if(bd == BD_32S){
@@ -848,7 +865,9 @@ Int outputMBRowAlpha(CWMImageStrCodec * pSC)
             for(iRow = iFirstRow; iRow < cHeight; iRow ++)
                 for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn ++){
                     PixelI a = (((pA[((iColumn >> 4) << 8) + idxCC[iRow][iColumn & 15]] + iBias) >> iShift) << nLen);
-                    ((I32 *)pSC->WMIBI.pv + pOffsetX[iColumn] + iY)[iAlphaPos] = a;
+                    I32 *pDst = (I32 *)pSC->WMIBI.pv + pOffsetX[iColumn] + iY;
+                    Ptr_SanityCheck(pSC->WMIBI, pDst + iAlphaPos, I32);
+                    pDst[iAlphaPos] = a;
                 }
         }
         else if(bd == BD_32F){
@@ -857,7 +876,9 @@ Int outputMBRowAlpha(CWMImageStrCodec * pSC)
             for(iRow = iFirstRow; iRow < cHeight; iRow ++)
                 for(iColumn = iFirstColumn, iY = pOffsetY[iRow]; iColumn < cWidth; iColumn ++){
                     PixelI a = ((pA[((iColumn >> 4) << 8) + idxCC[iRow][iColumn & 15]] + iBias) >> iShift);
-                    ((float *)pSC->WMIBI.pv + pOffsetX[iColumn] + iY)[iAlphaPos] = pixel2float (a, nExpBias, nLen);
+                    float *pDst = (float *)pSC->WMIBI.pv + pOffsetX[iColumn] + iY;
+                    Ptr_SanityCheck(pSC->WMIBI, pDst + iAlphaPos, float);
+                    pDst[iAlphaPos] = pixel2float (a, nExpBias, nLen);
                 }
         }
         else // not supported
@@ -866,15 +887,6 @@ Int outputMBRowAlpha(CWMImageStrCodec * pSC)
 
     return ICERR_OK;
 }
-
-// Sanity checks
-#define Ptr_SanityCheck(WMIBI, pDst, T) \
-    if((pDst) > (T*)((U8*)WMIBI.pv + WMIBI.cbStride * WMIBI.cLine - 1 - (sizeof(T) - 1))) \
-        return ICERR_ERROR
-#define Ptr_NullCheck(p) \
-    if((p) == NULL) \
-        return ICERR_ERROR
-// !Sanity checks
 
 Int outputMBRow(CWMImageStrCodec * pSC)
 {
