@@ -19,6 +19,14 @@ all the most common formats.
 > [!note]
 > Versions are tagged on Git only after OSS-Fuzz has confirmed that the issue has been resolved.
 
+- V1.5.0; 2026/12/18
+  - Fix out-of-bounds write of the alpha plane in `outputMBRowAlpha`
+  - Cap the recursion depth of the IFD walkers in `JXRMeta`
+  - Check the `initPostProc` result in `ImageStrDecInit` and free the post-processing row arrays in `StrDecTerm`
+  - Fix missing `else` in the BGR555 mask check of the BMP test reader
+  - Remove the non-reentrant decode path (dead code, never compiled or tested, its safety unverified)
+  - Remove the unmaintained SSE2 optimized paths
+  - Remove the obsolete Visual Studio project files
 - V1.4.10; 2026/12/17
   - Fix reachable assertion abort in the 1bpp path of `outputMBRow` when the color format is not `Y_ONLY`
   - Add missing `Y_ONLY` guard in the 1bpp path of `decodeThumbnail`
