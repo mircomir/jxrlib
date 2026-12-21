@@ -8,6 +8,7 @@ on:
     branches: [ "master" ]
   pull_request:
     branches: [ "master" ]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -15,6 +16,107 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
     - name: make
       run: make
+
+  cmake:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v5
+    - name: Configure (static)
+      run: |
+        cmake -B build-static \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_INSTALL_PREFIX=/tmp/jxrlib-prefix \
+          -DJXRLIB_INSTALL_LIB_DIR=lib
+    - name: Build (static)
+      run: cmake --build build-static --parallel
+    - name: Install (static)
+      run: cmake --install build-static
+    - name: Check install layout
+      run: find /tmp/jxrlib-prefix -type f -o -type l | sort
+    - name: "Consumer test: pkg-config route (FindLibJXR.cmake)"
+      run: |
+        mkdir -p consumer-pc && cd consumer-pc
+        cat > main.c <<'EOF'
+        #include <JXRGlue.h>
+        #include <stdio.h>
+
+        int main(void)
+        {
+            unsigned int version = 0;
+            if (PKLibJxr_GetVersion(&version) != 0)
+                return 1;
+            printf("jxrlib version 0x%06x\n", version);
+            return 0;
+        }
+        EOF
+        cat > CMakeLists.txt <<'EOF'
+        cmake_minimum_required(VERSION 3.16)
+        project(consumer C)
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(LIBJXR REQUIRED libjxr)
+        add_executable(consumer main.c)
+        target_compile_definitions(consumer PRIVATE __ANSI__)
+        target_include_directories(consumer PRIVATE ${LIBJXR_INCLUDE_DIRS})
+        target_link_directories(consumer PRIVATE ${LIBJXR_LIBRARY_DIRS})
+        target_link_libraries(consumer PRIVATE ${LIBJXR_LIBRARIES} m)
+        EOF
+        PKG_CONFIG_PATH=/tmp/jxrlib-prefix/lib/pkgconfig cmake -B build
+        cmake --build build
+        ./build/consumer
+    - name: "Consumer test: find_path route (FindLibJXR.cmake fallback)"
+      run: |
+        mkdir -p consumer-find && cd consumer-find
+        cp ../consumer-pc/main.c .
+        cat > CMakeLists.txt <<'EOF'
+        cmake_minimum_required(VERSION 3.16)
+        project(consumer C)
+        find_path(LIBJXR_INCLUDE_DIRS NAMES JXRGlue.h PATH_SUFFIXES jxrlib)
+        find_library(LIBJPEGXR_LIBRARY NAMES jpegxr)
+        find_library(LIBJXRGLUE_LIBRARY NAMES jxrglue)
+        if(NOT LIBJXR_INCLUDE_DIRS OR NOT LIBJPEGXR_LIBRARY OR NOT LIBJXRGLUE_LIBRARY)
+            message(FATAL_ERROR "libjxr not found")
+        endif()
+        add_executable(consumer main.c)
+        target_compile_definitions(consumer PRIVATE __ANSI__)
+        target_include_directories(consumer PRIVATE ${LIBJXR_INCLUDE_DIRS})
+        target_link_libraries(consumer PRIVATE ${LIBJXRGLUE_LIBRARY} ${LIBJPEGXR_LIBRARY} m)
+        EOF
+        cmake -B build -DCMAKE_PREFIX_PATH=/tmp/jxrlib-prefix
+        cmake --build build
+        ./build/consumer
+    - name: "Consumer test: find_package(jxrlib CONFIG)"
+      run: |
+        mkdir -p consumer-cfg && cd consumer-cfg
+        cp ../consumer-pc/main.c .
+        cat > CMakeLists.txt <<'EOF'
+        cmake_minimum_required(VERSION 3.16)
+        project(consumer C)
+        find_package(jxrlib REQUIRED)
+        add_executable(consumer main.c)
+        target_link_libraries(consumer PRIVATE jxr::jxrglue)
+        EOF
+        cmake -B build -DCMAKE_PREFIX_PATH=/tmp/jxrlib-prefix
+        cmake --build build
+        ./build/consumer
+    - name: Configure (shared)
+      run: |
+        cmake -B build-shared \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DBUILD_SHARED_LIBS=ON \
+          -DCMAKE_INSTALL_PREFIX=/tmp/jxrlib-prefix-shared \
+          -DJXRLIB_INSTALL_LIB_DIR=lib
+    - name: Build (shared)
+      run: cmake --build build-shared --parallel
+    - name: Install (shared)
+      run: cmake --install build-shared
+    - name: "Consumer test (shared): pkg-config route"
+      run: |
+        cd consumer-pc
+        PKG_CONFIG_PATH=/tmp/jxrlib-prefix-shared/lib/pkgconfig cmake -B build-shared
+        cmake --build build-shared
+        LD_LIBRARY_PATH=/tmp/jxrlib-prefix-shared/lib ./build-shared/consumer

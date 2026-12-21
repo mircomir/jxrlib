@@ -1,0 +1,12 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+exec_prefix=${prefix}
+libdir=@JXR_PC_LIBDIR@
+includedir=${prefix}/include
+
+Name: libjxr
+Description: A library for reading JPEG XR images.
+
+Version: @PROJECT_VERSION@
+Libs: -L${libdir} -ljxrglue -ljpegxr
+Libs.private: -lm
+Cflags: @JXR_PC_CFLAGS_INCLUDE@ @JXR_PC_CFLAGS_DEFINES@
