@@ -5,7 +5,7 @@ permissions:
 
 on:
   push:
-    branches: [ "master" ]
+    branches: [ "cmake" ]
   pull_request:
     branches: [ "master" ]
   workflow_dispatch:
