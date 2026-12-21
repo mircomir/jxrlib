@@ -25,6 +25,16 @@
 
 cmake_minimum_required(VERSION 3.16)
 
+## Default to Release when no build type is specified. This must happen
+## before project(): with the MSVC compiler, project() pre-sets
+## CMAKE_BUILD_TYPE to Debug for the single-config generators, which
+## would otherwise survive a post-project check. An explicit
+## -DCMAKE_BUILD_TYPE=... on the command line is honored.
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+    set(JXR_BUILD_TYPE_DEFAULTED 1)
+endif()
+
 ## Version defined in the sources (same source of truth as the Makefile)
 file(STRINGS jxrgluelib/JXRVersion.h JXR_VERSION_LINES
      REGEX "^#define[ \t]+JXR_VERSION_(MAJOR|MINOR|PATCH)[ \t]+[0-9]+$")
@@ -48,12 +58,16 @@ if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
         CACHE PATH "Install prefix (Makefile: DIR_INSTALL)" FORCE)
 endif()
 
-## The Makefile always builds optimized (-O); default to Release so that
-## a plain cmake invocation behaves like make.
-if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+## Persist the default in the cache so re-configures keep it (the MSVC
+## pre-set would otherwise leave a stale Debug cache entry behind).
+if(JXR_BUILD_TYPE_DEFAULTED)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
-    set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS Debug Release RelWithDebInfo MinSizeRel)
 endif()
+
+## Offer the build types in the CMake GUIs. Multi-config generators
+## (Visual Studio) ignore CMAKE_BUILD_TYPE; build them with
+## --config Release, or use a single-config generator such as Ninja.
+set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS Debug Release RelWithDebInfo MinSizeRel)
 
 ##--------------------------------
 ##
@@ -84,10 +98,17 @@ if(JXR_QUIET AND CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang)$")
     add_compile_options(-w)
 endif()
 
-## The Makefile compiles everything with -DNDEBUG; keep the same behavior.
-## NDEBUG is build-only: it is not part of the pkg-config Cflags nor of
-## the exported CMake interface.
-add_compile_definitions(NDEBUG)
+## NDEBUG follows the build type, as in the Makefile for optimized
+## builds: it is defined for the release configurations (Release,
+## RelWithDebInfo, MinSizeRel - the latter two via their standard flag
+## sets) and not for Debug, where the assertions stay active. It is
+## build-only: it is not part of the pkg-config Cflags nor of the
+## exported CMake interface.
+if(NOT MSVC)
+    ## GCC/Clang ship Release as -O3; pin -O2, the conservative
+    ## distro-standard level. MSVC Release is already /O2 /Ob2 /DNDEBUG.
+    set(CMAKE_C_FLAGS_RELEASE "-O2 -DNDEBUG")
+endif()
 
 ## Compile definitions shared by all the targets and carried by the
 ## consumers (same set as the pkg-config Cflags). __ANSI__ is only

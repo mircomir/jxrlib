@@ -38,6 +38,12 @@ Options:
   Makefile, is to suppress them).
 - `-DCMAKE_INSTALL_PREFIX=...`: install prefix. The default is
   `/usr/lib/jxrlib-<version>`, as in the Makefile.
+- Build type: the default is `Release` (optimized with `-O2`, `NDEBUG`
+  defined). Use `-DCMAKE_BUILD_TYPE=Debug` for a debug build (assertions
+  stay active, no `NDEBUG`). On Windows with the Visual Studio
+  generator (multi-config), add `--config Release` to the
+  `cmake --build` and `cmake --install` commands, or use a single-config
+  generator such as `-G Ninja`.
 
 The install provides:
 
